@@ -1,0 +1,7 @@
+django>=4.2
+jazzmin>=0.1.0
+whitenoise
+djangorestframework
+chess>=1.999
+stockfish>=3.28.0
+python-chess>=1.999

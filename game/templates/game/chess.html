@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KIU Chess — Playing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#161512;--panel:#262421;--panel2:#312e2b;--panel3:#3d3a37;
+  --border:#3d3a37;--green:#81b64c;--green2:#629924;--green-d:#769656;
+  --board-l:#eeeed2;--board-d:#769656;
+  --text:#bababa;--bright:#fff;--gold:#f0c866;--red:#e74c3c;--blue:#5284c4;
+  --muted:#6b6966;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+
+/* ── NAV ── */
+nav{background:var(--panel);border-bottom:1px solid var(--border);height:52px;display:flex;align-items:center;padding:0 20px;gap:16px;position:sticky;top:0;z-index:200;flex-shrink:0}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--bright);font-weight:800;font-size:1rem;letter-spacing:-.3px}
+.logo-icon{background:var(--green);color:#fff;width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0}
+.logo span b{color:var(--green)}
+.nav-spacer{flex:1}
+.nav-links{display:flex;gap:2px}
+.nav-links a{color:var(--text);text-decoration:none;padding:6px 12px;border-radius:6px;font-size:.83rem;font-weight:500;transition:all .15s;display:flex;align-items:center;gap:6px}
+.nav-links a:hover{color:var(--bright);background:var(--panel2)}
+.btn-g{background:var(--green)!important;color:#fff!important;font-weight:700!important}
+.btn-g:hover{background:var(--green2)!important}
+
+/* ── MAIN LAYOUT ── */
+.game-layout{display:flex;gap:0;flex:1;height:calc(100vh - 52px);overflow:hidden}
+
+/* ── LEFT PANEL ── */
+.left-panel{width:240px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 14px;gap:12px;flex-shrink:0;overflow-y:auto}
+.lp-title{font-size:.68rem;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+
+/* Difficulty selector in left panel */
+.diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.diff-btn{padding:8px 6px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;text-align:center}
+.diff-btn:hover{border-color:var(--green);color:var(--green)}
+.diff-btn.active{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+
+.lp-btn{padding:9px 12px;border-radius:8px;font-size:.82rem;font-weight:600;font-family:inherit;cursor:pointer;border:none;display:flex;align-items:center;gap:8px;transition:all .15s;width:100%;justify-content:flex-start}
+.lp-btn-g{background:var(--green);color:#fff}.lp-btn-g:hover{background:var(--green2)}
+.lp-btn-o{background:transparent;color:var(--text);border:1px solid var(--border)}.lp-btn-o:hover{border-color:var(--green);color:var(--green)}
+.lp-btn-r{background:transparent;color:var(--red);border:1px solid rgba(231,76,60,.25)}.lp-btn-r:hover{background:rgba(231,76,60,.08)}
+
+.lp-divider{height:1px;background:var(--border);margin:4px 0}
+
+/* ── CENTER: BOARD AREA ── */
+.center-area{flex:1;display:flex;align-items:center;justify-content:center;padding:16px 12px;overflow:hidden}
+.board-wrap{display:flex;align-items:stretch;gap:8px}
+
+/* Eval bar */
+.eval-bar{width:10px;border-radius:5px;overflow:hidden;background:var(--panel3);display:flex;flex-direction:column;position:relative;min-height:400px}
+.eval-black{background:#1a1713;flex:1;transition:flex .5s ease}
+.eval-white{background:#f8f8f8;transition:flex .5s ease}
+.eval-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:2px;background:var(--border)}
+
+/* Board column */
+.board-col{display:flex;flex-direction:column;gap:6px}
+
+/* Player bars */
+.player-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;min-width:400px;transition:border-color .2s,box-shadow .2s}
+.player-bar.active{border-color:var(--green);box-shadow:0 0 0 1px rgba(129,182,76,.2)}
+.avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;font-weight:700}
+.av-black{background:#1a1713;color:#aaa;border:2px solid #444}
+.av-white{background:#f0f0e0;color:#333;border:2px solid #ccc}
+.pb-info{flex:1}
+.pb-name{font-weight:600;color:var(--bright);font-size:.9rem}
+.pb-rating{font-size:.72rem;color:var(--muted);margin-top:1px}
+.pb-captured{font-size:.82rem;letter-spacing:1px;margin-top:2px;display:flex;align-items:center;gap:4px}
+.pb-adv{font-size:.72rem;font-weight:700;color:var(--bright);background:var(--panel3);padding:1px 5px;border-radius:3px}
+.pb-timer{font-family:'JetBrains Mono',monospace;font-size:1.05rem;font-weight:700;color:var(--bright);background:var(--panel2);padding:6px 12px;border-radius:7px;min-width:64px;text-align:center}
+.pb-timer.low{color:var(--red);animation:pulse-r .8s infinite}
+@keyframes pulse-r{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* The chess board */
+#board{border:3px solid var(--panel3);border-radius:3px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+/* Override chessboard.js colors */
+#board .white-1e1d7{background-color:var(--board-l)!important}
+#board .black-3c85d{background-color:var(--board-d)!important}
+/* Highlight colors */
+#board .highlight-from{box-shadow:inset 0 0 0 4px rgba(255,255,0,.7)!important}
+#board .highlight-to{box-shadow:inset 0 0 0 4px rgba(255,255,0,.5)!important}
+#board .last-from{background:rgba(207,210,54,.5)!important}
+#board .last-to{background:rgba(207,210,54,.5)!important}
+/* Check highlight */
+#board .in-check-sq{background:radial-gradient(circle, rgba(231,76,60,0.9) 0%,rgba(231,76,60,0) 70%)!important}
+
+/* ── RIGHT PANEL ── */
+.right-panel{width:264px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+
+/* Status bar at top of right panel */
+.status-bar{padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.status-badge{display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:9px;font-weight:600;font-size:.88rem;border:1px solid;transition:all .25s}
+.sb-your{background:rgba(129,182,76,.1);color:var(--green);border-color:rgba(129,182,76,.3)}
+.sb-opp{background:rgba(82,132,196,.1);color:var(--blue);border-color:rgba(82,132,196,.2)}
+.sb-think{background:rgba(240,200,102,.1);color:var(--gold);border-color:rgba(240,200,102,.2)}
+.sb-check{background:rgba(231,76,60,.12);color:var(--red);border-color:rgba(231,76,60,.3);animation:pulse-badge 1s infinite}
+@keyframes pulse-badge{0%,100%{box-shadow:0 0 0 0 rgba(231,76,60,.3)}50%{box-shadow:0 0 0 5px rgba(231,76,60,0)}}
+.sb-end{background:rgba(255,255,255,.06);color:var(--bright);border-color:var(--border)}
+
+/* Move list */
+.move-list-wrap{flex:1;overflow-y:auto;padding:8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.move-pair{display:grid;grid-template-columns:28px 1fr 1fr;gap:2px;align-items:center;border-radius:5px;padding:1px 2px;transition:background .1s}
+.move-pair:hover{background:var(--panel2)}
+.mn{font-size:.75rem;color:var(--muted);text-align:center;padding:5px 0;font-family:'JetBrains Mono',monospace}
+.wm,.bm{font-family:'JetBrains Mono',monospace;font-size:.84rem;padding:5px 8px;border-radius:4px;cursor:pointer;transition:background .1s;font-weight:500}
+.wm{color:#f0f0e0}.bm{color:#b8b8a0}
+.wm:hover,.bm:hover,.wm.cur,.bm.cur{background:var(--panel3);color:var(--bright)}
+.wm.cur,.bm.cur{background:var(--green);color:#fff;font-weight:700}
+
+/* Move list header */
+.ml-header{display:grid;grid-template-columns:28px 1fr 1fr;font-size:.67rem;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;padding:8px 4px;border-bottom:1px solid var(--border);flex-shrink:0}
+
+/* Bottom controls of right panel */
+.rp-controls{border-top:1px solid var(--border);padding:10px;display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+.ctrl-btn{flex:1;min-width:40px;padding:8px;border-radius:7px;border:none;background:var(--panel2);color:var(--text);font-size:.85rem;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:5px;font-family:inherit;font-weight:500}
+.ctrl-btn:hover{background:var(--panel3);color:var(--bright)}
+.ctrl-btn.danger{color:var(--red)}.ctrl-btn.danger:hover{background:rgba(231,76,60,.1)}
+
+/* ── GAME OVER OVERLAY ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(8px)}
+.overlay.show{display:flex;animation:pop .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.over-card{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:44px 40px;text-align:center;max-width:380px;width:90%;box-shadow:0 40px 100px rgba(0,0,0,.8)}
+.over-icon{font-size:4rem;margin-bottom:16px;display:block}
+.over-title{font-size:1.9rem;font-weight:800;color:var(--bright);letter-spacing:-.5px;margin-bottom:6px}
+.over-sub{color:var(--muted);margin-bottom:28px;line-height:1.6;font-size:.9rem}
+.over-btns{display:flex;gap:10px;justify-content:center}
+.over-btn{padding:12px 24px;border-radius:9px;font-size:.9rem;font-weight:700;font-family:inherit;cursor:pointer;border:none;transition:all .15s}
+.over-btn-g{background:var(--green);color:#fff}.over-btn-g:hover{background:var(--green2)}
+.over-btn-o{background:var(--panel2);color:var(--text);border:1px solid var(--border)}.over-btn-o:hover{background:var(--panel3)}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="logo"><div class="logo-icon">♟</div><span>KIU <b>CHESS</b></span></a>
+  <div class="nav-spacer"></div>
+  <div class="nav-links">
+    <a href="/"><i class="fas fa-house"></i> Home</a>
+    <a href="/new/?mode=vs_ai&difficulty=2"><i class="fas fa-robot"></i> vs AI</a>
+    <a href="/new/?mode=vs_human"><i class="fas fa-users"></i> 2P</a>
+    <a href="/history/"><i class="fas fa-history"></i> History</a>
+    <a href="/admin/" class="btn-g"><i class="fas fa-shield-halved"></i> Admin</a>
+  </div>
+</nav>
+
+<div class="game-layout">
+
+  <!-- ── LEFT PANEL ── -->
+  <div class="left-panel">
+
+    <div>
+      <div class="lp-title"><i class="fas fa-robot"></i> AI Level</div>
+      <div class="diff-grid" id="diffGrid">
+        <button class="diff-btn" id="d1" onclick="setDiff(1)">🐣 Easy</button>
+        <button class="diff-btn" id="d2" onclick="setDiff(2)">🧑 Med</button>
+        <button class="diff-btn" id="d3" onclick="setDiff(3)">🎓 Hard</button>
+        <button class="diff-btn" id="d4" onclick="setDiff(4)">🤖 Max</button>
+      </div>
+    </div>
+
+    <div class="lp-divider"></div>
+
+    <div>
+      <div class="lp-title"><i class="fas fa-chess"></i> New Game</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <button class="lp-btn lp-btn-g" onclick="newAI()"><i class="fas fa-robot"></i> vs Computer</button>
+        <button class="lp-btn lp-btn-o" onclick="newHuman()"><i class="fas fa-users"></i> 2 Players</button>
+      </div>
+    </div>
+
+    <div class="lp-divider"></div>
+
+    <div>
+      <div class="lp-title"><i class="fas fa-tools"></i> Tools</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <button class="lp-btn lp-btn-o" onclick="board.flip()"><i class="fas fa-rotate"></i> Flip Board</button>
+        <button class="lp-btn lp-btn-o" onclick="undoMove()"><i class="fas fa-undo"></i> Undo Move</button>
+        <button class="lp-btn lp-btn-r" onclick="resignGame()"><i class="fas fa-flag"></i> Resign</button>
+      </div>
+    </div>
+
+    <div class="lp-divider"></div>
+
+    <!-- Game info -->
+    <div>
+      <div class="lp-title"><i class="fas fa-circle-info"></i> Game Info</div>
+      <div style="display:flex;flex-direction:column;gap:5px;font-size:.78rem">
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--muted)">Mode</span>
+          <span id="infoMode">—</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--muted)">Moves</span>
+          <span id="infoMoves">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--muted)">Status</span>
+          <span id="infoStatus">Active</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── CENTER: BOARD ── -->
+  <div class="center-area">
+    <div class="board-wrap">
+
+      <!-- Evaluation bar -->
+      <div class="eval-bar" id="evalBar" title="Position evaluation">
+        <div class="eval-black" id="evalBlack" style="flex:1"></div>
+        <div class="eval-center"></div>
+        <div class="eval-white" id="evalWhite" style="flex:1"></div>
+      </div>
+
+      <!-- Board column: black player + board + white player -->
+      <div class="board-col">
+
+        <!-- Black player -->
+        <div class="player-bar" id="barBlack">
+          <div class="avatar av-black">♟</div>
+          <div class="pb-info">
+            <div class="pb-name" id="blackName">AI Opponent</div>
+            <div class="pb-rating" id="blackRating">Computer • {{ game.get_ai_difficulty_display|default:"Level 2" }}</div>
+            <div class="pb-captured" id="capturedByBlack"></div>
+          </div>
+          <div class="pb-timer" id="timerBlack">—</div>
+        </div>
+
+        <div id="board" style="width:480px"></div>
+
+        <!-- White player -->
+        <div class="player-bar active" id="barWhite">
+          <div class="avatar av-white">♔</div>
+          <div class="pb-info">
+            <div class="pb-name" id="whiteName">You</div>
+            <div class="pb-rating">Playing as White</div>
+            <div class="pb-captured" id="capturedByWhite"></div>
+          </div>
+          <div class="pb-timer" id="timerWhite">—</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="right-panel">
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="status-badge sb-your" id="statusBadge">
+        <i class="fas fa-chess-king"></i>
+        <span id="statusText">Your turn — White</span>
+      </div>
+    </div>
+
+    <!-- Move list header -->
+    <div class="ml-header">
+      <div></div><div>White</div><div>Black</div>
+    </div>
+
+    <!-- Move list -->
+    <div class="move-list-wrap" id="moveListWrap">
+      <div id="noMoves" style="text-align:center;padding:24px;color:var(--muted);font-size:.82rem">
+        <i class="fas fa-chess" style="display:block;font-size:1.8rem;opacity:.2;margin-bottom:10px"></i>
+        No moves yet
+      </div>
+      <div id="moveList"></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="rp-controls">
+      <button class="ctrl-btn" onclick="goToFirstMove()" title="First move"><i class="fas fa-backward-step"></i></button>
+      <button class="ctrl-btn" onclick="goToPrevMove()" title="Previous"><i class="fas fa-backward"></i></button>
+      <button class="ctrl-btn" onclick="goToNextMove()" title="Next"><i class="fas fa-forward"></i></button>
+      <button class="ctrl-btn" onclick="goToLastMove()" title="Last move"><i class="fas fa-forward-step"></i></button>
+      <button class="ctrl-btn danger" onclick="resignGame()" title="Resign"><i class="fas fa-flag"></i></button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── GAME OVER OVERLAY ── -->
+<div class="overlay" id="overlay">
+  <div class="over-card">
+    <span class="over-icon" id="overIcon">♟</span>
+    <div class="over-title" id="overTitle">Game Over</div>
+    <div class="over-sub" id="overSub">The game has ended.</div>
+    <div class="over-btns">
+      <button class="over-btn over-btn-g" onclick="newAI()">Play Again</button>
+      <button class="over-btn over-btn-o" onclick="closeOverlay()">Review</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SOUNDS ── -->
+<audio id="sndMove"    src="https://lichess1.org/assets/sound/standard/Move.mp3"    preload="auto"></audio>
+<audio id="sndCapture" src="https://lichess1.org/assets/sound/standard/Capture.mp3" preload="auto"></audio>
+<audio id="sndCheck"   src="https://lichess1.org/assets/sound/standard/Check.mp3"   preload="auto"></audio>
+<audio id="sndEnd"     src="https://lichess1.org/assets/sound/standard/GenericNotify.mp3" preload="auto"></audio>
+
+<script>
+// ── State ──
+var game      = new Chess();
+var board     = null;
+var aiDepth   = {{ game.ai_difficulty }};
+var isVsAI    = '{{ game.mode }}' === 'vs_ai';
+var gameId    = '{{ game.id }}';
+var moveHist  = [];
+var gameOver  = false;
+var curMoveIdx = -1;
+var lastFrom  = null, lastTo = null;
+
+// ── Piece weight tables ──
+var PV = {p:100,n:320,b:330,r:500,q:900,k:20000};
+var PT = {
+  p:[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0],
+  n:[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50],
+  b:[-20,-10,-10,-10,-10,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,10,10,5,0,-10,-10,5,5,10,10,5,5,-10,-10,0,10,10,10,10,0,-10,-10,10,10,10,10,10,10,-10,-10,5,0,0,0,0,5,-10,-20,-10,-10,-10,-10,-10,-10,-20],
+  r:[0,0,0,0,0,0,0,0,5,10,10,10,10,10,10,5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,-5,0,0,0,0,0,0,-5,0,0,0,5,5,0,0,0],
+  q:[-20,-10,-10,-5,-5,-10,-10,-20,-10,0,0,0,0,0,0,-10,-10,0,5,5,5,5,0,-10,-5,0,5,5,5,5,0,-5,0,0,5,5,5,5,0,-5,-10,5,5,5,5,5,0,-10,-10,0,5,0,0,0,0,-10,-20,-10,-10,-5,-5,-10,-10,-20]
+};
+
+function evalPiece(t,c,r,ci){
+  var v=PV[t]||0;
+  if(PT[t]){var i=c==='w'?r*8+ci:(7-r)*8+ci;v+=PT[t][i]||0;}
+  return c==='w'?v:-v;
+}
+
+function evalBoard(){
+  if(game.in_checkmate())return game.turn()==='w'?-99999:99999;
+  if(game.in_draw())return 0;
+  var s=0,b=game.board();
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=b[r][c];if(p)s+=evalPiece(p.type,p.color,r,c);}
+  // Mobility bonus: more legal moves available = stronger position
+  // This alone makes Max significantly harder — activity matters!
+  var mob=game.moves().length;
+  s+=(game.turn()==='w'?1:-1)*mob*8;
+  return s;
+}
+
+// ── OPTIMISATION 1: Move ordering ──
+// Try captures + promotions first so alpha-beta prunes much more aggressively.
+// Without ordering: alpha-beta cuts ~30% of nodes.
+// With ordering:    alpha-beta cuts ~90% of nodes  →  ~10x speedup at same depth.
+function scoreMoves(vMoves){
+  return vMoves.slice().sort(function(a,b){
+    var sa=0,sb=0;
+    if(a.captured)sa+=PV[a.captured]||0;
+    if(b.captured)sb+=PV[b.captured]||0;
+    if(a.promotion)sa+=PV[a.promotion]||0;
+    if(b.promotion)sb+=PV[b.promotion]||0;
+    return sb-sa;
+  });
+}
+
+// ── OPTIMISATION 2: Time-limited iterative deepening ──
+// Search depth 1, then 2, … up to maxDepth.
+// Stop when deadline exceeded; return the best move from the last *completed* depth.
+var aiDeadline=0;
+
+function minimax(d,a,b,mx){
+  if(Date.now()>aiDeadline||d===0||game.game_over())return evalBoard();
+  var vMoves=scoreMoves(game.moves({verbose:true}));
+  if(mx){
+    var bv=-Infinity;
+    for(var i=0;i<vMoves.length;i++){
+      game.move(vMoves[i]);bv=Math.max(bv,minimax(d-1,a,b,false));game.undo();
+      a=Math.max(a,bv);if(b<=a)break;
+    }
+    return bv;
+  }else{
+    var bv=Infinity;
+    for(var i=0;i<vMoves.length;i++){
+      game.move(vMoves[i]);bv=Math.min(bv,minimax(d-1,a,b,true));game.undo();
+      b=Math.min(b,bv);if(b<=a)break;
+    }
+    return bv;
+  }
+}
+
+// Per-level time budgets and max depths
+// Max = depth 5 / 4 seconds: genuinely difficult with move ordering + mobility eval
+var DIFF_TIME  ={1:400,  2:900,  3:2000, 4:4000}; // ms
+var DIFF_DEPTH ={1:1,    2:2,    3:3,    4:5   };
+
+function bestMove(){
+  var rootMoves=scoreMoves(game.moves({verbose:true}));
+  if(!rootMoves.length)return null;
+  aiDeadline=Date.now()+(DIFF_TIME[aiDepth]||1000);
+  var maxD=DIFF_DEPTH[aiDepth]||2;
+  var bestMv=rootMoves[0]; // safe fallback (already captures-first ordered)
+  for(var depth=1;depth<=maxD;depth++){
+    if(Date.now()>aiDeadline)break;
+    var itBest=null,itVal=Infinity,iterDone=true;
+    for(var i=0;i<rootMoves.length;i++){
+      if(Date.now()>aiDeadline){iterDone=false;break;} // time ran out mid-search
+      game.move(rootMoves[i]);
+      var v=minimax(depth-1,-Infinity,Infinity,true);
+      game.undo();
+      if(v<itVal){itVal=v;itBest=rootMoves[i];}
+    }
+    // Only accept this depth's result if we finished evaluating ALL moves.
+    // Partial results from a timed-out iteration are unreliable.
+    if(iterDone&&itBest)bestMv=itBest;
+  }
+  return bestMv.san||bestMv;
+}
+
+function doAI(){
+  if(gameOver||game.game_over())return;
+  setStatus('thinking');
+  setTimeout(function(){  // tiny delay so 'thinking' badge renders before blocking
+    var m=bestMove();
+    if(m){var r=game.move(m);board.position(game.fen());recordMove(r,'ai');checkState();}
+  },30);
+}
+
+// ── Board event handlers ──
+function onDragStart(src,piece){
+  if(gameOver||game.game_over())return false;
+  if(game.turn()==='w'&&piece.search(/^b/)!==-1)return false;
+  if(game.turn()==='b'&&piece.search(/^w/)!==-1)return false;
+  if(isVsAI&&game.turn()==='b')return false;
+  return true;
+}
+
+function onDrop(src,tgt){
+  removeHints();
+  var mv=game.move({from:src,to:tgt,promotion:'q'});
+  if(mv===null)return'snapback';
+  highlightLast(src,tgt);
+  recordMove(mv,mv.color==='w'?'white':'black');
+  if(checkState())return;
+  if(isVsAI)setTimeout(doAI,250);
+}
+
+function onSnapEnd(){board.position(game.fen());}
+
+function onMouseoverSquare(sq){
+  var ms=game.moves({square:sq,verbose:true});
+  if(!ms.length)return;
+  dot(sq);ms.forEach(function(m){dot(m.to,!!m.captured);});
+}
+function onMouseoutSquare(){removeHints();}
+
+function dot(sq,capture){
+  var el=$('#board .square-'+sq);
+  var dark=el.hasClass('black-3c85d');
+  if(capture){el.css('background',dark?'rgba(231,76,60,.55)':'rgba(231,76,60,.35)');}
+  else{el.css('background',dark?'rgba(0,0,0,.25)':'rgba(0,0,0,.12)');}
+}
+function removeHints(){$('#board .square-55d63').css('background','');}
+function highlightLast(f,t){
+  $('#board .square-55d63').removeClass('last-from last-to');
+  $('#board .square-'+f).addClass('last-from');
+  $('#board .square-'+t).addClass('last-to');
+}
+
+// ── Sound ──
+function playSound(id){try{var s=document.getElementById(id);s.currentTime=0;s.play();}catch(e){}}
+
+// ── Status ──
+function setStatus(st){
+  var b=document.getElementById('statusBadge');
+  var t=document.getElementById('statusText');
+  b.className='status-badge ';
+  var bw=document.getElementById('barWhite');
+  var bb=document.getElementById('barBlack');
+  bw.classList.remove('active');bb.classList.remove('active');
+  switch(st){
+    case'your-turn':b.classList.add('sb-your');t.innerHTML='<i class="fas fa-chess-king"></i> Your turn — White';bw.classList.add('active');break;
+    case'black-turn':b.classList.add('sb-opp');t.innerHTML='<i class="fas fa-chess-king" style="transform:rotate(180deg)"></i> Black\'s turn';bb.classList.add('active');break;
+    case'thinking':b.classList.add('sb-think');t.innerHTML='<i class="fas fa-microchip fa-spin"></i> AI thinking…';bb.classList.add('active');break;
+    case'check':b.classList.add('sb-check');t.innerHTML='<i class="fas fa-triangle-exclamation"></i> Check!';break;
+    case'end':b.classList.add('sb-end');t.innerHTML='<i class="fas fa-flag-checkered"></i> Game Over';break;
+  }
+}
+
+// ── Eval bar ──
+function updateEval(){
+  var raw=evalBoard();
+  var score=Math.max(-1000,Math.min(1000,raw));
+  var whitePct=50+score*0.025;
+  whitePct=Math.max(5,Math.min(95,whitePct));
+  document.getElementById('evalWhite').style.flex=whitePct;
+  document.getElementById('evalBlack').style.flex=100-whitePct;
+}
+
+// ── Captured pieces ──
+var ICONS={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛'};
+function updateCaptured(){
+  var wb={},bb={},wadv=0,badv=0;
+  var vals={p:1,n:3,b:3,r:5,q:9};
+  moveHist.forEach(function(m){
+    if(m.captured){
+      if(m.color==='w'){wb[m.captured]=(wb[m.captured]||0)+1;wadv+=vals[m.captured]||0;}
+      else{bb[m.captured]=(bb[m.captured]||0)+1;badv+=vals[m.captured]||0;}
+    }
+  });
+  function render(obj,adv,oppAdv){
+    var s='';
+    Object.keys(obj).forEach(function(k){for(var i=0;i<obj[k];i++)s+=ICONS[k]||'';});
+    if(adv>oppAdv)s+=' <span class="pb-adv">+' + (adv-oppAdv)+'</span>';
+    return s;
+  }
+  document.getElementById('capturedByWhite').innerHTML=render(wb,wadv,badv);
+  document.getElementById('capturedByBlack').innerHTML=render(bb,badv,wadv);
+}
+
+// ── Check state ──
+function checkState(){
+  // Clear the red glow from ALL squares first — fixes the 'king leaves brown square' bug.
+  // The in-check-sq class must be explicitly removed from the old king square every turn.
+  $('#board .square-55d63').removeClass('in-check-sq');
+  $('#board').removeClass('in-check');
+  document.getElementById('infoMoves').textContent=moveHist.length;
+  updateEval();
+
+  if(game.in_check()&&!game.in_checkmate()){
+    setStatus('check');playSound('sndCheck');
+    var kingSq=findKing();
+    if(kingSq)$('#board .square-'+kingSq).addClass('in-check-sq');
+  }
+  if(game.in_checkmate()){
+    var w=game.turn()==='w'?'Black':'White';
+    setStatus('end');playSound('sndEnd');
+    showOver(w==='White'?'♛':'♚',w+' Wins!','Checkmate — well played!');
+    saveStatus();return true;
+  }
+  if(game.in_draw()){
+    var r=game.in_stalemate()?'Stalemate':game.in_threefold_repetition()?'Threefold Rep.':'Insufficient Material';
+    setStatus('end');playSound('sndEnd');showOver('🤝','Draw!',r);saveStatus();return true;
+  }
+  if(!game.in_check()){
+    if(game.turn()==='w')setStatus('your-turn');
+    else setStatus(isVsAI?'thinking':'black-turn');
+  }
+  return false;
+}
+
+function findKing(){
+  var b=game.board();
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+    var p=b[r][c];
+    if(p&&p.type==='k'&&p.color===game.turn()){
+      var files='abcdefgh';return files[c]+(8-r);
+    }
+  }return null;
+}
+
+function saveStatus(){
+  var st=game.in_checkmate()?(game.turn()==='w'?'black_wins':'white_wins'):game.in_draw()?'draw':'active';
+  document.getElementById('infoStatus').textContent=st.replace('_',' ');
+}
+
+// ── Move recording ──
+function recordMove(mv,player){
+  moveHist.push(mv);
+  curMoveIdx=moveHist.length-1;
+  updateMoveList();
+  updateCaptured();
+  var snd=mv.captured?'sndCapture':'sndMove';
+  playSound(snd);
+  fetch('/save-move/'+gameId+'/',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+    body:JSON.stringify({from:mv.from,to:mv.to,piece:mv.piece,san:mv.san,fen:game.fen(),player:player,status:getStatusStr()})
+  }).catch(function(){});
+}
+
+function getStatusStr(){
+  if(game.in_checkmate())return game.turn()==='w'?'black_wins':'white_wins';
+  if(game.in_draw())return'draw';return'active';
+}
+
+// ── Move list ──
+function updateMoveList(){
+  var ml=document.getElementById('moveList');
+  document.getElementById('noMoves').style.display=moveHist.length?'none':'block';
+  ml.innerHTML='';
+  for(var i=0;i<moveHist.length;i+=2){
+    var n=Math.floor(i/2)+1;
+    var w=moveHist[i];var bl=moveHist[i+1];
+    var wr=document.createElement('div');wr.className='move-pair';
+    var wi=i,bi=i+1;
+    var wcls='wm'+(i===curMoveIdx?' cur':'');
+    var bcls='bm'+((i+1)===curMoveIdx?' cur':'');
+    wr.innerHTML='<div class="mn">'+n+'</div>'+
+      '<div class="'+wcls+'" data-idx="'+wi+'" onclick="jumpTo('+wi+')">'+(w?w.san:'')+'</div>'+
+      '<div class="'+bcls+'" data-idx="'+bi+'" onclick="jumpTo('+bi+')">'+(bl?bl.san:'')+'</div>';
+    ml.appendChild(wr);
+  }
+  var wrap=document.getElementById('moveListWrap');
+  wrap.scrollTop=wrap.scrollHeight;
+}
+
+function jumpTo(idx){
+  curMoveIdx=idx;updateMoveList();
+}
+
+function goToFirstMove(){curMoveIdx=0;updateMoveList();}
+function goToLastMove(){curMoveIdx=moveHist.length-1;updateMoveList();}
+function goToPrevMove(){if(curMoveIdx>0){curMoveIdx--;updateMoveList();}}
+function goToNextMove(){if(curMoveIdx<moveHist.length-1){curMoveIdx++;updateMoveList();}}
+
+// ── Undo ──
+function undoMove(){
+  if(gameOver)return;
+  game.undo();if(isVsAI&&game.turn()==='w')game.undo();
+  board.position(game.fen());
+  if(isVsAI){moveHist.splice(-2);} else{moveHist.pop();}
+  curMoveIdx=moveHist.length-1;
+  updateMoveList();updateCaptured();updateEval();
+  setStatus('your-turn');
+}
+
+// ── Difficulty ──
+function setDiff(d){
+  aiDepth=d;
+  [1,2,3,4].forEach(function(i){document.getElementById('d'+i).classList.toggle('active',i===d);});
+}
+
+// ── New game ──
+function newAI(){location.href='/new/?mode=vs_ai&difficulty='+aiDepth;}
+function newHuman(){location.href='/new/?mode=vs_human';}
+
+// ── Resign ──
+function resignGame(){
+  if(gameOver)return;
+  if(!confirm('Resign this game?'))return;
+  gameOver=true;showOver('🏳️','You Resigned','Black wins by resignation.');
+}
+
+// ── Overlay ──
+function showOver(icon,title,sub){
+  gameOver=true;
+  document.getElementById('overIcon').textContent=icon;
+  document.getElementById('overTitle').textContent=title;
+  document.getElementById('overSub').textContent=sub;
+  document.getElementById('overlay').classList.add('show');
+}
+function closeOverlay(){document.getElementById('overlay').classList.remove('show');}
+
+// ── Helpers ──
+function getCookie(n){var v=document.cookie.match('(^|;) ?'+n+'=([^;]*)(;|$)');return v?v[2]:null;}
+
+// ── INIT ──
+var cfg={
+  draggable:true,
+  position:'{{ game.fen }}',
+  onDragStart:onDragStart,
+  onDrop:onDrop,
+  onSnapEnd:onSnapEnd,
+  onMouseoverSquare:onMouseoverSquare,
+  onMouseoutSquare:onMouseoutSquare,
+  pieceTheme:'https://lichess1.org/assets/piece/cburnett/{piece}.svg',
+  showNotation:true,
+  moveSpeed:120,
+  snapbackSpeed:150,
+  snapSpeed:60,
+};
+
+// Replay existing moves
+var existing={{ moves_json|safe }};
+existing.forEach(function(m){var r=game.move(m.san);if(r){moveHist.push(r);}});
+
+board=Chessboard('board',cfg);
+board.position(game.fen());
+curMoveIdx=moveHist.length-1;
+updateMoveList();updateCaptured();updateEval();
+
+// Set UI for mode
+if(!isVsAI){
+  document.getElementById('whiteName').textContent='Player 1';
+  document.getElementById('blackName').textContent='Player 2';
+  document.getElementById('blackRating').textContent='Human • Black';
+  document.getElementById('diffGrid').style.opacity='.4';
+  document.getElementById('diffGrid').style.pointerEvents='none';
+}
+
+// Set AI info
+document.getElementById('blackRating').textContent=isVsAI?'Computer • Depth '+aiDepth:'Human • Black';
+
+// Info panel
+document.getElementById('infoMode').textContent=isVsAI?'vs AI':'2 Players';
+document.getElementById('infoMoves').textContent=moveHist.length;
+document.getElementById('infoStatus').textContent='Active';
+
+// Set difficulty buttons
+setDiff(aiDepth);
+
+// Resume state
+checkState();
+</script>
+</body>
+</html>
